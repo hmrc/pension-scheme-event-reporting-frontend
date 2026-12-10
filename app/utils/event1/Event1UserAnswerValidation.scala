@@ -21,6 +21,7 @@ import models.enumeration.AddressJourneyType
 import models.enumeration.EventType.Event1
 import models.event1.PaymentNature.{OverpaymentOrWriteOff, RefundOfContributions, ResidentialPropertyHeld, TransferToNonRegPensionScheme}
 import models.event1.WhoReceivedUnauthPayment.{Employer, Member}
+import models.event1.employer.PaymentNature.EmployerOther
 import models.requests.DataRequest
 import pages.EmptyWaypoints
 import pages.address.{EnterPostcodePage, IsUkPage, ManualAddressPage}
@@ -145,6 +146,7 @@ class Event1UserAnswerValidation @Inject()(compileService: CompileService) {
 
     (employerPaymentNatureAnswer, employerPostcodeAnswer, employerPropertyAddressAnswer, paymentDetailsAnswer) match {
       case (Some(_), Some(_), _, Some(_)) |
+           (Some(EmployerOther), None, None, Some(_)) |
            (Some(_), _, Some(_), Some(_)) => compileService.compileEvent(Event1, request.pstr, request.userAnswers).map {
         _ => Redirect(controllers.event1.routes.UnauthPaymentSummaryController.onPageLoad(EmptyWaypoints))
       }

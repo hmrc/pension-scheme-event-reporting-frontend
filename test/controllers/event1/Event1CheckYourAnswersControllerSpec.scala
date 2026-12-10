@@ -18,11 +18,13 @@ package controllers.event1
 
 import base.SpecBase
 import connectors.UserAnswersCacheConnector
-import data.SampleData.{erOverviewSeq, sampleEmployerJourneyDataEvent1, sampleMemberJourneyDataEvent1}
+import data.SampleData.{companyDetails, employerAddress, erOverviewSeq, sampleEmployerJourneyDataEvent1, sampleMemberJourneyDataEvent1}
 import models.common.MembersDetails
+import models.enumeration.AddressJourneyType.Event1EmployerAddressJourney
 import models.enumeration.EventType.Event1
 import models.enumeration.VersionStatus.{Compiled, Submitted}
 import models.event1.PaymentNature.MemberOther
+import models.event1.employer.PaymentNature.EmployerOther
 import models.event1.{PaymentDetails, WhoReceivedUnauthPayment}
 import models.{TaxYear, VersionInfo}
 import org.mockito.ArgumentMatchers.any
@@ -30,7 +32,9 @@ import org.mockito.Mockito.{reset, times, verify, when}
 import org.mockito.{ArgumentCaptor, ArgumentMatchers}
 import org.scalatest.BeforeAndAfterEach
 import org.scalatestplus.mockito.MockitoSugar.mock
+import pages.address.ManualAddressPage
 import pages.common.MembersDetailsPage
+import pages.event1.employer.{CompanyDetailsPage, EmployerPaymentNatureDescriptionPage, PaymentNaturePage => EmployerPaymentNaturePage}
 import pages.event1.{DoYouHoldSignedMandatePage, PaymentValueAndDatePage, ValueOfUnauthorisedPaymentPage, WhoReceivedUnauthPaymentPage}
 import pages.{EmptyWaypoints, EventReportingOverviewPage, TaxYearPage, VersionInfoPage}
 import play.api.i18n.Messages
@@ -284,6 +288,31 @@ class Event1CheckYourAnswersControllerSpec extends SpecBase with SummaryListFlue
         verify(mockCompileService, times(1)).compileEvent(any(), any(), any(), any())(any(), any())
       }
     }
+
+    "must redirect to the Event 1 summary onClick when the employer selects Other without a residential property address" in {
+      when(mockCompileService.compileEvent(any(), any(), any(), any())(any(), any()))
+        .thenReturn(Future.successful(()))
+
+      val answers = emptyUserAnswers
+        .setOrException(WhoReceivedUnauthPaymentPage(0), WhoReceivedUnauthPayment.Employer)
+        .setOrException(CompanyDetailsPage(0), companyDetails)
+        .setOrException(ManualAddressPage(Event1EmployerAddressJourney, 0, true), employerAddress)
+        .setOrException(EmployerPaymentNaturePage(0), EmployerOther)
+        .setOrException(EmployerPaymentNatureDescriptionPage(0), "Other payment description")
+        .setOrException(PaymentValueAndDatePage(0), PaymentDetails(BigDecimal(123), LocalDate.of(2024, 2, 2)))
+        .setOrException(VersionInfoPage, VersionInfo(1, Compiled))
+      val application = applicationBuilder(userAnswers = Some(answers), extraModules).build()
+
+      running(application) {
+        val request = FakeRequest(GET, controllers.event1.routes.Event1CheckYourAnswersController.onClick(0).url)
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual controllers.event1.routes.UnauthPaymentSummaryController.onPageLoad(EmptyWaypoints).url
+        verify(mockCompileService, times(1)).compileEvent(any(), any(), any(), any())(any(), any())
+      }
+    }
+
     "must redirect to the correct page onClick if an answer is missing" in {
       when(mockCompileService.compileEvent(any(), any(), any(), any())(any(), any()))
         .thenReturn(Future.successful(()))
